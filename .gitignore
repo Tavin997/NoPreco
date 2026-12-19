@@ -1,0 +1,15 @@
+# Credenciais e configurações locais (senha do banco, SMTP). NUNCA versionar.
+.env
+
+# Contexto do projeto para o Claude Code: fica só na máquina local.
+CLAUDE.md
+
+# Ambiente virtual do Python (recriável com: pip install -r requirements.txt)
+.venv/
+
+# Arquivos gerados automaticamente pelo Python
+__pycache__/
+*.pyc
+
+# Cache do pytest (testes)
+.pytest_cache/
