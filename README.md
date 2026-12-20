@@ -28,30 +28,33 @@ O `uv sync` cria o ambiente virtual (`.venv/`) e instala exatamente as versões 
 
 Para rodar qualquer comando dentro do ambiente, use `uv run <comando>`, por exemplo `uv run pytest` para os testes.
 
+## Variáveis de ambiente
+
+As configurações ficam em arquivos `.local`, que **não vão para o Git**. Cada um tem um modelo `.example`, sem segredos, que vai para o Git:
+
+| Arquivo (fica fora do Git) | Modelo (vai para o Git) | Uso |
+|---|---|---|
+| `.env.db.local` | `.env.db.example` | Banco de dados (arquivo único) |
+| `.env.dev.local` | `.env.dev.example` | API em desenvolvimento |
+| `.env.prod.local` | `.env.prod.example` | API em produção |
+
+Para criar os arquivos a partir dos modelos:
+
+```bash
+cp .env.db.example .env.db.local       # e troque a senha (POSTGRES_PASSWORD)
+cp .env.dev.example .env.dev.local
+cp .env.prod.example .env.prod.local
+```
+
+A API (ainda em construção) vai escolher entre `.env.dev.local` e `.env.prod.local` pela variável `APP_ENV` (padrão: `dev`). Os dados de conexão com o banco ela lê do `.env.db.local`, para que a senha do banco fique num lugar só.
+
 ## Banco de dados
 
-O PostgreSQL roda num container definido no `docker-compose.yml`. Pré-requisito: Docker com Docker Compose.
+O PostgreSQL roda num container definido no `docker-compose.yml`, com as variáveis do `.env.db.local`. Pré-requisito: Docker com Docker Compose.
 
-As configurações do banco ficam em arquivos separados por ambiente, criados a partir dos modelos:
-
-| Ambiente | Arquivo (fica fora do Git) | Modelo (vai para o Git) |
-|---|---|---|
-| Desenvolvimento | `.env.db.dev` | `.env.db.dev.example` |
-| Produção | `.env.db.prod` | `.env.db.prod.example` |
-
-1. Crie o arquivo do ambiente a partir do modelo e troque a senha (`POSTGRES_PASSWORD`):
-
-   ```bash
-   cp .env.db.dev.example .env.db.dev
-   ```
-
-2. Suba o banco:
-
-   ```bash
-   docker compose up -d
-   ```
-
-   Por padrão é usado o `.env.db.dev`. Para usar o de produção: `APP_ENV=prod docker compose up -d`.
+```bash
+docker compose up -d
+```
 
 O banco fica disponível só para a própria máquina, em `localhost:5432`. Os dados ficam num volume do Docker (`nopreco_pgdata`) e continuam lá quando o container é recriado.
 
