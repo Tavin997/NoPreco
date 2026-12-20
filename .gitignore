@@ -1,5 +1,5 @@
 # Credenciais e configurações locais (senha do banco, SMTP). NUNCA versionar.
-# Ignora o .env e todas as variações (.env.db.dev, .env.db.prod, ...),
+# Ignora o .env e todas as variações (.env.db.local, .env.dev.local, .env.prod.local, ...),
 # exceto os modelos *.example, que não têm segredos e vão para o Git.
 .env
 .env.*

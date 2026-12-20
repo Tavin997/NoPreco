@@ -5,13 +5,12 @@ services:
     image: postgres:18
     container_name: nopreco-db
     restart: unless-stopped
-    # Variáveis do banco (usuário, senha, nome), separadas por ambiente:
-    # .env.db.dev (padrão) ou .env.db.prod. Crie-os a partir dos modelos *.example.
-    # Para usar o de produção: APP_ENV=prod docker compose up -d
-    env_file: .env.db.${APP_ENV:-dev}
+    # Variáveis do banco (usuário, senha, nome): arquivo único .env.db.local,
+    # criado a partir do modelo .env.db.example.
+    env_file: .env.db.local
     ports:
       # Publicado só em 127.0.0.1: o banco fica acessível apenas da própria máquina,
-      # não da rede local. Se mudar a porta da esquerda, ajuste POSTGRES_PORT nos .env.db.*.
+      # não da rede local. Se mudar a porta da esquerda, ajuste POSTGRES_PORT no .env.db.local.
       - "127.0.0.1:5432:5432"
     volumes:
       # A partir do PostgreSQL 18, a imagem guarda os dados em /var/lib/postgresql/18/docker,
