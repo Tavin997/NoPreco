@@ -1,0 +1,81 @@
+/* Estilos básicos da página de status. As telas de verdade chegam na etapa 6. */
+
+:root {
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  line-height: 1.5;
+  /* Acompanha o tema claro ou escuro do sistema operacional. */
+  color-scheme: light dark;
+}
+
+body {
+  margin: 0;
+}
+
+/* #root é a div do index.html onde o React desenha a página.
+   Ela ocupa a largura toda e centraliza o conteúdo na horizontal e na vertical. */
+#root {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+main {
+  width: min(100% - 2rem, 28rem);
+  text-align: center;
+}
+
+h1 {
+  margin-bottom: 0;
+}
+
+.subtitle {
+  margin-top: 0;
+  opacity: 0.7;
+}
+
+.status-list {
+  list-style: none;
+  margin: 1.5rem 0;
+  padding: 0;
+}
+
+.status-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.5rem;
+  padding: 0.75rem 1rem;
+  border: 2px solid;
+  border-radius: 0.5rem;
+  text-align: left;
+}
+
+.status-row.ok {
+  border-color: #2e9e5b;
+}
+
+.status-row.error {
+  border-color: #d64545;
+}
+
+.status-row.unknown {
+  border-color: #999999;
+}
+
+.label {
+  font-weight: 600;
+  /* O nome nunca quebra; se faltar espaço, quem quebra é o texto do estado. */
+  white-space: nowrap;
+}
+
+button {
+  font: inherit;
+  padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: progress;
+}

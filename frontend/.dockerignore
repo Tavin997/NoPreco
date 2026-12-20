@@ -1,0 +1,10 @@
+# O que NÃO é enviado ao Docker ao construir a imagem do frontend.
+
+# As dependências são instaladas dentro da imagem (npm ci). As da máquina têm partes
+# compiladas para outro sistema: o Alpine usa a biblioteca musl, e não a glibc do Ubuntu.
+node_modules/
+
+# Resultado do build e arquivos de configuração local.
+dist/
+.env
+.env.*
