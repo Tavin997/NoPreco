@@ -112,7 +112,7 @@ uv run alembic revision --autogenerate -m "descrição da mudança"
 
 ## Login com o Google
 
-Quem usa o sistema entra com a própria conta Google; não existe cadastro com senha. O botão "Entrar com Google" da página inicial leva ao Google, que devolve a pessoa para a API (`/api/auth/callback`). A API confere a resposta, cria a conta no primeiro login (tabela `users`) e guarda a sessão num cookie assinado, que vale por 14 dias. Só são aceitas contas Google com o e-mail verificado.
+Por enquanto, quem usa o sistema entra com a própria conta Google, sem cadastro com senha (uma autenticação própria do NoPreço virá mais adiante). O botão "Continuar com o Google" da página inicial leva ao Google, que devolve a pessoa para a API (`/api/auth/callback`). A API confere a resposta, cria a conta no primeiro login (tabela `users`) e guarda a sessão num cookie assinado, que vale por 14 dias. Só são aceitas contas Google com o e-mail verificado.
 
 | Rota | O que faz |
 |---|---|
