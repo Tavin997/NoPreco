@@ -13,6 +13,7 @@ Aplicação web que monitora preços de produtos: você cadastra o link de um pr
 - **E-mail via SMTP** para as notificações
 - **[uv](https://docs.astral.sh/uv/)** para gerenciar o ambiente e as dependências
 - **[pytest](https://docs.pytest.org/)** para os testes
+- Frontend em **[React](https://react.dev/)** + **TypeScript** com **[Vite](https://vite.dev/)**, na pasta `frontend/`
 
 ## Preparando o ambiente
 
@@ -50,7 +51,7 @@ A API escolhe entre `.env.dev.local` e `.env.prod.local` pela variável `APP_ENV
 
 ## Rodando o projeto
 
-O banco e a API rodam em containers definidos no `docker-compose.yml`. Pré-requisito: Docker com Docker Compose.
+O banco, a API e o frontend rodam em containers definidos no `docker-compose.yml`. Pré-requisito: Docker com Docker Compose.
 
 ```bash
 docker compose up -d --build
@@ -58,11 +59,18 @@ docker compose up -d --build
 
 | Serviço | Endereço | O que é |
 |---|---|---|
-| `db` | `localhost:5432` | PostgreSQL 18 |
+| `frontend` | http://localhost:5173 | Frontend (por enquanto, uma página com o status da API e do banco) |
 | `api` | http://localhost:8000/api/health | Saúde da API e da conexão com o banco |
 | `api` | http://localhost:8000/api/docs | Documentação interativa da API |
+| `db` | `localhost:5432` | PostgreSQL 18 |
 
-Os dois ficam acessíveis só da própria máquina. Em desenvolvimento, a pasta `app/` fica ligada ao container da API, que reinicia sozinho quando um arquivo é salvo.
+Todos ficam acessíveis só da própria máquina. O frontend repassa para a API tudo o que começa com `/api` (proxy do Vite), então http://localhost:5173/api/docs também abre a documentação.
+
+Em desenvolvimento, as mudanças aparecem sozinhas ao salvar um arquivo:
+
+- `app/`: o container da API reinicia.
+- `frontend/src/` e `frontend/public/`: o Vite atualiza a página no navegador.
+- `frontend/package.json`, `frontend/index.html` e `frontend/vite.config.ts` ficam dentro da imagem: depois de mudá-los, rode `docker compose up -d --build frontend`.
 
 Os dados do banco ficam num volume do Docker (`nopreco_pgdata`) e continuam lá quando o container é recriado.
 
@@ -70,8 +78,18 @@ Para parar: `docker compose down`.
 
 > ⚠️ `docker compose down -v` também apaga o volume, ou seja, **todos os dados do banco**.
 
-## Testes
+## Testes e verificações
+
+API:
 
 ```bash
 uv run pytest
+```
+
+Frontend (pré-requisito: Node.js 24), na pasta `frontend/`:
+
+```bash
+npm install      # instala as dependências na máquina (só na primeira vez)
+npm run lint     # procura problemas no código (Oxlint)
+npm run build    # confere os tipos (TypeScript) e gera a versão final em dist/
 ```

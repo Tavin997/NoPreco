@@ -55,5 +55,24 @@ services:
       db:
         condition: service_healthy
 
+  frontend:
+    # Imagem construída a partir do frontend/Dockerfile.
+    build: ./frontend
+    container_name: nopreco-frontend
+    restart: unless-stopped
+    environment:
+      # Para onde o Vite repassa as chamadas a /api: o serviço "api", pela rede do Docker.
+      API_PROXY_TARGET: http://api:8000
+    volumes:
+      # Liga as pastas do código ao container: ao salvar um arquivo, a página atualiza sozinha.
+      # Mudanças em package.json, index.html ou vite.config.ts pedem: docker compose up -d --build
+      - ./frontend/src:/app/src
+      - ./frontend/public:/app/public
+    ports:
+      # Só a própria máquina acessa.
+      - "127.0.0.1:5173:5173"
+    depends_on:
+      - api
+
 volumes:
   pgdata:
