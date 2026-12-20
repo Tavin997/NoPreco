@@ -1,0 +1,17 @@
+# O que NÃO é enviado ao Docker ao construir a imagem da API.
+
+# Segredos e configurações locais: nunca podem parar dentro de uma imagem.
+.env
+.env.*
+
+# Ambiente virtual, caches e histórico do Git (a imagem cria o próprio ambiente).
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.git/
+
+# Partes do projeto que não fazem parte da imagem da API.
+frontend/
+tests/
+CLAUDE.md

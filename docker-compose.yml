@@ -1,4 +1,4 @@
-# Serviços do NoPreco.
+# Serviços do NoPreco para desenvolvimento.
 
 services:
   db:
@@ -22,6 +22,38 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
+  api:
+    # Imagem construída a partir do Dockerfile da raiz do projeto.
+    build: .
+    container_name: nopreco-api
+    restart: unless-stopped
+    # Conexão do banco (.env.db.local) + variáveis da API do ambiente escolhido
+    # pelo APP_ENV (.env.dev.local por padrão).
+    env_file:
+      - .env.db.local
+      - .env.${APP_ENV:-dev}.local
+    environment:
+      APP_ENV: ${APP_ENV:-dev}
+      # Dentro da rede do Docker, o banco é encontrado pelo nome do serviço ("db"),
+      # e não por "localhost".
+      POSTGRES_HOST: db
+    # Igual ao comando do Dockerfile, mais o --reload: em desenvolvimento,
+    # o servidor reinicia sozinho quando um arquivo é salvo.
+    command:
+      - sh
+      - -c
+      - 'exec uvicorn app.main:app --host 0.0.0.0 --port "$${API_PORT:-8000}" --log-level "$${LOG_LEVEL:-info}" --reload'
+    volumes:
+      # Liga a pasta app/ da máquina ao container, para o --reload enxergar as mudanças.
+      - ./app:/app/app
+    ports:
+      # Só a própria máquina acessa. Se mudar a porta, ajuste API_PORT nos .env.*.local.
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      # Só sobe depois que o banco estiver saudável (respondendo ao pg_isready).
+      db:
+        condition: service_healthy
 
 volumes:
   pgdata:
