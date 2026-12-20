@@ -43,11 +43,19 @@ Para criar os arquivos a partir dos modelos:
 
 ```bash
 cp .env.db.example .env.db.local       # e troque a senha (POSTGRES_PASSWORD)
-cp .env.dev.example .env.dev.local
-cp .env.prod.example .env.prod.local
+cp .env.dev.example .env.dev.local     # e preencha SESSION_SECRET_KEY (veja abaixo)
+cp .env.prod.example .env.prod.local   # e preencha SESSION_SECRET_KEY, com outro valor
 ```
 
 A API escolhe entre `.env.dev.local` e `.env.prod.local` pela variável `APP_ENV` (padrão: `dev`). Os dados de conexão com o banco ela lê do `.env.db.local`, para que a senha do banco fique num lugar só.
+
+A `SESSION_SECRET_KEY` é obrigatória: ela assina o cookie de sessão de quem está logado, e sem ela a API não sobe. Use um valor aleatório com pelo menos 32 caracteres, diferente em cada arquivo:
+
+```bash
+python3 -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+As credenciais do Google (`GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`) podem ficar vazias: a API funciona, só o login fica desligado. Veja como obtê-las em "Login com o Google".
 
 ## Rodando o projeto
 
@@ -102,6 +110,31 @@ uv run alembic revision --autogenerate -m "descrição da mudança"
 
 **Revise o arquivo gerado antes de aplicar.** Renomear uma coluna, por exemplo, aparece como "apagar uma coluna e criar outra", o que perderia os dados. Outros comandos (desfazer a última migração, ver o histórico) estão em `migrations/README`.
 
+## Login com o Google
+
+Quem usa o sistema entra com a própria conta Google; não existe cadastro com senha. O botão "Entrar com Google" da página inicial leva ao Google, que devolve a pessoa para a API (`/api/auth/callback`). A API confere a resposta, cria a conta no primeiro login (tabela `users`) e guarda a sessão num cookie assinado, que vale por 14 dias. Só são aceitas contas Google com o e-mail verificado.
+
+| Rota | O que faz |
+|---|---|
+| `GET /api/auth/login` | Manda o navegador para o login do Google |
+| `GET /api/auth/callback` | Volta do Google: confere tudo e abre a sessão |
+| `GET /api/auth/me` | Quem está logado (401 se ninguém) |
+| `POST /api/auth/logout` | Encerra a sessão |
+
+Para o login funcionar, crie um cliente OAuth no Google Cloud (é gratuito). Os nomes abaixo são os do console em inglês:
+
+1. Abra a [Google Auth Platform](https://console.cloud.google.com/auth/overview), crie um projeto (se ainda não houver) e clique em **Get started**. Preencha:
+   - **App information**: o nome do app (`NoPreco`) e o e-mail de suporte (o seu).
+   - **Audience** (público): **External**. Não escolha **Personal**: esse tipo só deixa entrar a conta que criou o app e não pode ser mudado depois.
+   - **Contact information**: o seu e-mail, para os avisos do Google sobre o projeto.
+
+   O app começa no modo de teste (**Testing**). Como o NoPreco só pede nome, e-mail e foto de perfil (escopos `openid`, `email` e `profile`), qualquer conta Google consegue entrar mesmo nesse modo, sem lista de usuários de teste.
+2. Em **Clients**, crie um cliente do tipo **Web application**, com o URI de redirecionamento autorizado (*Authorized redirect URI*) `http://localhost:5173/api/auth/callback`.
+3. Copie o **Client ID** e o **Client secret** para `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` no `.env.dev.local`. **O secret só aparece uma vez**, logo após a criação; se ele se perder, é preciso gerar outro.
+4. Recrie o container da API para ele ler os valores novos: `docker compose up -d --force-recreate api`.
+
+O Google apaga automaticamente clientes OAuth que ficam 6 meses sem uso.
+
 ## Testes e verificações
 
 API:
@@ -111,6 +144,8 @@ uv run pytest
 ```
 
 Os testes que usam banco rodam num banco separado, o `nopreco_test`, que é apagado e recriado a cada execução no mesmo container do PostgreSQL. Seus dados de desenvolvimento não são tocados. Para esses testes, o banco precisa estar no ar (`docker compose up -d db`).
+
+Nos testes do login, o Google é simulado com a biblioteca [respx](https://lundberg.github.io/respx/): ela responde no lugar do Google, com tokens assinados por uma chave de teste. Os testes não usam a internet nem as credenciais de verdade.
 
 Frontend (pré-requisito: Node.js 24), na pasta `frontend/`:
 

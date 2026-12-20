@@ -5,7 +5,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL
 
@@ -55,6 +55,42 @@ class Settings(BaseSettings):
     smtp_username: str = ""
     smtp_password: SecretStr = SecretStr("")
     smtp_from: str = ""
+
+    # --- Login com o Google (OAuth 2.0 + OpenID Connect) ---
+    # Credenciais do cliente OAuth criado no Google Cloud. Vazias = login desligado: a API
+    # sobe normalmente, e /api/auth/login responde 503.
+    google_client_id: str = ""
+    google_client_secret: SecretStr = SecretStr("")
+    # Chave que assina o cookie de sessão. Quem souber a chave consegue "fabricar" a sessão
+    # de qualquer pessoa, então ela é obrigatória, longa, aleatória e diferente em dev e prod.
+    session_secret_key: SecretStr
+    # Endereço pelo qual o navegador acessa o site, sem barra no final. Com ele a API monta
+    # o endereço de volta do Google (PUBLIC_URL/api/auth/callback) e sabe para onde mandar
+    # a pessoa depois do login.
+    public_url: str = "http://localhost:5173"
+
+    @field_validator("session_secret_key")
+    @classmethod
+    def _session_secret_key_is_long(cls, value: SecretStr) -> SecretStr:
+        if len(value.get_secret_value()) < 32:
+            raise ValueError(
+                "precisa ter pelo menos 32 caracteres. Gere uma com: "
+                'python3 -c "import secrets; print(secrets.token_urlsafe(48))"'
+            )
+        return value
+
+    @field_validator("public_url")
+    @classmethod
+    def _public_url_is_http(cls, value: str) -> str:
+        value = value.strip().rstrip("/")
+        if not value.startswith(("http://", "https://")):
+            raise ValueError("precisa começar com http:// ou https://")
+        return value
+
+    @property
+    def google_login_enabled(self) -> bool:
+        """True quando as duas credenciais do Google foram preenchidas."""
+        return bool(self.google_client_id and self.google_client_secret.get_secret_value())
 
     @property
     def database_url(self) -> URL:

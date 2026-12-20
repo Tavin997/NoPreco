@@ -8,6 +8,7 @@ Para esses testes, o container do banco precisa estar no ar: docker compose up -
 """
 
 import asyncio
+import os
 from collections.abc import AsyncIterator, Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
@@ -15,14 +16,28 @@ from typing import Any
 import pytest
 from alembic import command
 from alembic.config import Config
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.engine import URL
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from app.config import BASE_DIR, get_settings
+from app.db import get_session
 
 TEST_DATABASE = "nopreco_test"
+
+# Configurações do login nos testes: valores falsos e fixos. Os testes nunca usam as
+# credenciais reais do Google nem a chave de sessão de verdade. Variáveis de ambiente têm
+# prioridade sobre os arquivos .env, e este arquivo roda antes de os testes importarem a API.
+os.environ.update(
+    {
+        "GOOGLE_CLIENT_ID": "test-client-id.apps.googleusercontent.com",
+        "GOOGLE_CLIENT_SECRET": "test-client-secret",
+        "SESSION_SECRET_KEY": "test-session-secret-key-only-for-the-tests",
+        "PUBLIC_URL": "http://localhost:5173",
+    }
+)
 
 
 def _run_in_thread[T](func: Callable[..., T], *args: Any) -> T:
@@ -87,22 +102,59 @@ def alembic_test_config(test_database_url: URL) -> Config:
 
 
 @pytest.fixture
-async def db_session(test_database_url: URL) -> AsyncIterator[AsyncSession]:
-    """Sessão no banco de testes. Tudo o que o teste gravar é desfeito no final.
+async def db_connection(test_database_url: URL) -> AsyncIterator[AsyncConnection]:
+    """Conexão com o banco de testes, dentro de uma transação desfeita no fim do teste.
 
-    O teste roda dentro de uma transação que nunca é confirmada: os "commits" do código viram
-    SAVEPOINTs (pontos de salvamento) dentro dela, e no fim tudo é desfeito com um rollback.
-    Assim cada teste começa com as tabelas vazias.
+    Nada do que o teste gravar fica no banco: no fim, um rollback desfaz tudo. Assim cada
+    teste começa com as tabelas vazias.
     """
     engine = create_async_engine(test_database_url, poolclass=NullPool)
-    async with engine.connect() as connection:
-        transaction = await connection.begin()
-        session = AsyncSession(
-            bind=connection, expire_on_commit=False, join_transaction_mode="create_savepoint"
-        )
-        try:
+    try:
+        async with engine.connect() as connection:
+            transaction = await connection.begin()
+            try:
+                yield connection
+            finally:
+                await transaction.rollback()
+    finally:
+        await engine.dispose()
+
+
+def _session_on(connection: AsyncConnection) -> AsyncSession:
+    """Sessão que trabalha dentro da transação do teste.
+
+    Os "commits" do código viram SAVEPOINTs (pontos de salvamento) dentro dela: funcionam
+    normalmente durante o teste, mas o rollback do fim desfaz tudo.
+    """
+    return AsyncSession(
+        bind=connection, expire_on_commit=False, join_transaction_mode="create_savepoint"
+    )
+
+
+@pytest.fixture
+async def db_session(db_connection: AsyncConnection) -> AsyncIterator[AsyncSession]:
+    """Sessão no banco de testes, para o próprio teste preparar e conferir os dados."""
+    async with _session_on(db_connection) as session:
+        yield session
+
+
+@pytest.fixture
+async def client(db_connection: AsyncConnection) -> AsyncIterator[AsyncClient]:
+    """Cliente HTTP que conversa direto com a API (sem rede), usando o banco de testes.
+
+    Como na API de verdade, cada requisição ganha a própria sessão do banco. Todas trabalham
+    dentro da transação do teste, desfeita no fim.
+    """
+    # Importado aqui, e não no topo, para a API carregar já com as configurações de teste.
+    from app.main import app
+
+    async def session_per_request() -> AsyncIterator[AsyncSession]:
+        async with _session_on(db_connection) as session:
             yield session
-        finally:
-            await session.close()
-            await transaction.rollback()
-    await engine.dispose()
+
+    app.dependency_overrides[get_session] = session_per_request
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            yield client
+    finally:
+        app.dependency_overrides.clear()
