@@ -46,18 +46,32 @@ cp .env.dev.example .env.dev.local
 cp .env.prod.example .env.prod.local
 ```
 
-A API (ainda em construção) vai escolher entre `.env.dev.local` e `.env.prod.local` pela variável `APP_ENV` (padrão: `dev`). Os dados de conexão com o banco ela lê do `.env.db.local`, para que a senha do banco fique num lugar só.
+A API escolhe entre `.env.dev.local` e `.env.prod.local` pela variável `APP_ENV` (padrão: `dev`). Os dados de conexão com o banco ela lê do `.env.db.local`, para que a senha do banco fique num lugar só.
 
-## Banco de dados
+## Rodando o projeto
 
-O PostgreSQL roda num container definido no `docker-compose.yml`, com as variáveis do `.env.db.local`. Pré-requisito: Docker com Docker Compose.
+O banco e a API rodam em containers definidos no `docker-compose.yml`. Pré-requisito: Docker com Docker Compose.
 
 ```bash
-docker compose up -d
+docker compose up -d --build
 ```
 
-O banco fica disponível só para a própria máquina, em `localhost:5432`. Os dados ficam num volume do Docker (`nopreco_pgdata`) e continuam lá quando o container é recriado.
+| Serviço | Endereço | O que é |
+|---|---|---|
+| `db` | `localhost:5432` | PostgreSQL 18 |
+| `api` | http://localhost:8000/api/health | Saúde da API e da conexão com o banco |
+| `api` | http://localhost:8000/api/docs | Documentação interativa da API |
+
+Os dois ficam acessíveis só da própria máquina. Em desenvolvimento, a pasta `app/` fica ligada ao container da API, que reinicia sozinho quando um arquivo é salvo.
+
+Os dados do banco ficam num volume do Docker (`nopreco_pgdata`) e continuam lá quando o container é recriado.
 
 Para parar: `docker compose down`.
 
 > ⚠️ `docker compose down -v` também apaga o volume, ou seja, **todos os dados do banco**.
+
+## Testes
+
+```bash
+uv run pytest
+```
