@@ -55,6 +55,7 @@ O banco, a API e o frontend rodam em containers definidos no `docker-compose.yml
 
 ```bash
 docker compose up -d --build
+uv run alembic upgrade head    # cria ou atualiza as tabelas (veja "Banco de dados e migrações")
 ```
 
 | Serviço | Endereço | O que é |
@@ -79,6 +80,28 @@ Para parar: `docker compose down`.
 
 > ⚠️ `docker compose down -v` também apaga o volume, ou seja, **todos os dados do banco**.
 
+## Banco de dados e migrações
+
+A estrutura do banco (tabelas e colunas) é criada e atualizada pelo [Alembic](https://alembic.sqlalchemy.org/). Cada mudança é uma **migração**: um arquivo em `migrations/versions/`, versionado no Git, que sabe aplicar a mudança e também desfazê-la. Com o container do banco no ar, rode da sua máquina:
+
+```bash
+uv run alembic upgrade head    # aplica as migrações que faltam
+```
+
+Rode esse comando depois do primeiro `docker compose up` e sempre que chegarem migrações novas (por exemplo, depois de um `git pull`). A conexão vem do `.env.db.local`, como na API.
+
+| Tabela | O que guarda |
+|---|---|
+| `users` | Contas de quem usa o sistema, criadas no primeiro login com o Google (login em desenvolvimento) |
+
+Para mudar a estrutura, altere os modelos em `app/models.py` e gere a migração:
+
+```bash
+uv run alembic revision --autogenerate -m "descrição da mudança"
+```
+
+**Revise o arquivo gerado antes de aplicar.** Renomear uma coluna, por exemplo, aparece como "apagar uma coluna e criar outra", o que perderia os dados. Outros comandos (desfazer a última migração, ver o histórico) estão em `migrations/README`.
+
 ## Testes e verificações
 
 API:
@@ -86,6 +109,8 @@ API:
 ```bash
 uv run pytest
 ```
+
+Os testes que usam banco rodam num banco separado, o `nopreco_test`, que é apagado e recriado a cada execução no mesmo container do PostgreSQL. Seus dados de desenvolvimento não são tocados. Para esses testes, o banco precisa estar no ar (`docker compose up -d db`).
 
 Frontend (pré-requisito: Node.js 24), na pasta `frontend/`:
 

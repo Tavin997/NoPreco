@@ -1,17 +1,19 @@
 """Conexão com o PostgreSQL usando o SQLAlchemy no modo assíncrono (driver asyncpg)."""
 
 import logging
+from collections.abc import AsyncIterator
 
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
 
 from app.config import get_settings
 
 logger = logging.getLogger(__name__)
 
-# Criado na primeira vez que for usado (e não ao importar o módulo),
+# Criados na primeira vez que forem usados (e não ao importar o módulo),
 # para que os testes possam rodar sem banco.
 _engine: AsyncEngine | None = None
+_session_factory: async_sessionmaker[AsyncSession] | None = None
 
 
 def get_engine() -> AsyncEngine:
@@ -33,10 +35,27 @@ def get_engine() -> AsyncEngine:
 
 async def dispose_engine() -> None:
     """Fecha todas as conexões do pool (chamado quando a API é desligada)."""
-    global _engine
+    global _engine, _session_factory
     if _engine is not None:
         await _engine.dispose()
         _engine = None
+        _session_factory = None
+
+
+def get_session_factory() -> async_sessionmaker[AsyncSession]:
+    """Retorna a "fábrica" de sessões: cada sessão é uma conversa com o banco."""
+    global _session_factory
+    if _session_factory is None:
+        # expire_on_commit=False: os objetos continuam legíveis depois do commit. No modo
+        # assíncrono isso evita que o SQLAlchemy tente reler dados do banco "escondido".
+        _session_factory = async_sessionmaker(get_engine(), expire_on_commit=False)
+    return _session_factory
+
+
+async def get_session() -> AsyncIterator[AsyncSession]:
+    """Dependência do FastAPI: abre uma sessão para a requisição e fecha quando ela termina."""
+    async with get_session_factory()() as session:
+        yield session
 
 
 async def check_database() -> bool:
