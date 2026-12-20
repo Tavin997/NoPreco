@@ -100,7 +100,7 @@ Rode esse comando depois do primeiro `docker compose up` e sempre que chegarem m
 
 | Tabela | O que guarda |
 |---|---|
-| `users` | Contas de quem usa o sistema, criadas no primeiro login com o Google (login em desenvolvimento) |
+| `users` | Contas de quem usa o sistema, criadas no primeiro login com o Google |
 
 Para mudar a estrutura, altere os modelos em `app/models.py` e gere a migração:
 

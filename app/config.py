@@ -58,7 +58,8 @@ class Settings(BaseSettings):
 
     # --- Login com o Google (OAuth 2.0 + OpenID Connect) ---
     # Credenciais do cliente OAuth criado no Google Cloud. Vazias = login desligado: a API
-    # sobe normalmente, e /api/auth/login responde 503.
+    # sobe normalmente, e quem tentar entrar volta para a página inicial com o aviso de que
+    # o login ainda não foi configurado (?login_error=not_configured).
     google_client_id: str = ""
     google_client_secret: SecretStr = SecretStr("")
     # Chave que assina o cookie de sessão. Quem souber a chave consegue "fabricar" a sessão
