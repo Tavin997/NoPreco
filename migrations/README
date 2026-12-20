@@ -1,0 +1,13 @@
+Migrações do banco de dados (Alembic, modelo async).
+
+Cada arquivo em versions/ é uma mudança na estrutura do banco (criar tabela, adicionar coluna...),
+com upgrade() para aplicar e downgrade() para desfazer. O banco precisa estar no ar: docker compose up -d db
+
+  uv run alembic upgrade head                          aplica todas as migrações que faltam
+  uv run alembic revision --autogenerate -m "o que mudou"   cria uma migração a partir de app/models.py
+  uv run alembic downgrade -1                          desfaz a última migração
+  uv run alembic current                               mostra em que migração o banco está
+  uv run alembic history                               lista as migrações
+
+Toda migração gerada com --autogenerate deve ser revisada antes de aplicar: renomear uma coluna,
+por exemplo, aparece como "apagar e criar outra", o que perderia os dados.
