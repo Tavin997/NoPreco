@@ -59,7 +59,8 @@ docker compose up -d --build
 
 | Serviço | Endereço | O que é |
 |---|---|---|
-| `frontend` | http://localhost:5173 | Frontend (por enquanto, uma página com o status da API e do banco) |
+| `frontend` | http://localhost:5173 | Página inicial do sistema (ainda em construção) |
+| `frontend` | http://localhost:5173/health | Status da API e do banco de dados |
 | `api` | http://localhost:8000/api/health | Saúde da API e da conexão com o banco |
 | `api` | http://localhost:8000/api/docs | Documentação interativa da API |
 | `db` | `localhost:5432` | PostgreSQL 18 |
