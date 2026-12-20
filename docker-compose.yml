@@ -1,0 +1,28 @@
+# Serviços do NoPreco.
+
+services:
+  db:
+    image: postgres:18
+    container_name: nopreco-db
+    restart: unless-stopped
+    # Variáveis do banco (usuário, senha, nome), separadas por ambiente:
+    # .env.db.dev (padrão) ou .env.db.prod. Crie-os a partir dos modelos *.example.
+    # Para usar o de produção: APP_ENV=prod docker compose up -d
+    env_file: .env.db.${APP_ENV:-dev}
+    ports:
+      # Publicado só em 127.0.0.1: o banco fica acessível apenas da própria máquina,
+      # não da rede local. Se mudar a porta da esquerda, ajuste POSTGRES_PORT nos .env.db.*.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # A partir do PostgreSQL 18, a imagem guarda os dados em /var/lib/postgresql/18/docker,
+      # por isso o volume é montado em /var/lib/postgresql (e não em .../data, como antes).
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      # "$$" faz o Compose passar "$" adiante: a variável é lida dentro do container.
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:

@@ -1,5 +1,9 @@
 # Credenciais e configurações locais (senha do banco, SMTP). NUNCA versionar.
+# Ignora o .env e todas as variações (.env.db.dev, .env.db.prod, ...),
+# exceto os modelos *.example, que não têm segredos e vão para o Git.
 .env
+.env.*
+!.env*.example
 
 # Contexto do projeto para o Claude Code: fica só na máquina local.
 CLAUDE.md
