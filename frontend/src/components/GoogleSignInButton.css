@@ -1,0 +1,64 @@
+/* Botão "Continuar com o Google". Cores, borda e ícone seguem as regras do Google: no tema
+   claro, fundo branco, borda #747775 e texto #1F1F1F; no tema escuro do sistema, fundo #131314,
+   borda #8E918F e texto #E3E3E3. O "G" colorido nunca muda de cor. */
+.google-button {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 1px solid #747775;
+  border-radius: 12px;
+  background-color: #ffffff;
+  color: #1f1f1f;
+  /* A fonte oficial é a Google Sans; sem ela instalada, o navegador usa a do sistema. */
+  font-family: 'Google Sans', Roboto, system-ui, sans-serif;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
+  letter-spacing: 0.25px;
+  text-decoration: none;
+  transition: box-shadow 0.15s;
+}
+
+/* Ao passar o mouse ou clicar: uma camada cinza por cima, como no botão oficial. */
+.google-button:hover {
+  background-image: linear-gradient(rgb(48 48 48 / 8%), rgb(48 48 48 / 8%));
+  box-shadow:
+    0 1px 2px rgb(60 64 67 / 30%),
+    0 1px 3px 1px rgb(60 64 67 / 15%);
+}
+
+.google-button:active {
+  background-image: linear-gradient(rgb(48 48 48 / 12%), rgb(48 48 48 / 12%));
+}
+
+.google-button:focus-visible {
+  outline: 3px solid #fc7700;
+  outline-offset: 2px;
+}
+
+.google-button__icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .google-button {
+    border-color: #8e918f;
+    background-color: #131314;
+    color: #e3e3e3;
+  }
+
+  .google-button:hover {
+    background-image: linear-gradient(rgb(255 255 255 / 8%), rgb(255 255 255 / 8%));
+  }
+
+  .google-button:active {
+    background-image: linear-gradient(rgb(255 255 255 / 12%), rgb(255 255 255 / 12%));
+  }
+}

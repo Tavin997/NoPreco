@@ -1,4 +1,5 @@
-/* Estilos básicos da página de status. As telas de verdade chegam na etapa 6. */
+/* Estilos básicos, usados por todas as páginas.
+   Os da página inicial (tela de entrada e de quem está logado) ficam em pages/HomePage.css. */
 
 :root {
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -78,4 +79,18 @@ button {
 
 button:disabled {
   cursor: progress;
+}
+
+/* Esconde um texto da tela, mas não dos leitores de tela
+   (ex.: o "Carregando…" ao lado do spinner, que sozinho não diz nada). */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
