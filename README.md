@@ -28,14 +28,21 @@ O `uv sync` cria o ambiente virtual (`.venv/`) e instala exatamente as versões 
 
 Para rodar qualquer comando dentro do ambiente, use `uv run <comando>`, por exemplo `uv run pytest` para os testes.
 
-## Banco de dados (desenvolvimento)
+## Banco de dados
 
 O PostgreSQL roda num container definido no `docker-compose.yml`. Pré-requisito: Docker com Docker Compose.
 
-1. Crie o arquivo de configuração local a partir do modelo e troque a senha (`POSTGRES_PASSWORD`):
+As configurações do banco ficam em arquivos separados por ambiente, criados a partir dos modelos:
+
+| Ambiente | Arquivo (fica fora do Git) | Modelo (vai para o Git) |
+|---|---|---|
+| Desenvolvimento | `.env.db.dev` | `.env.db.dev.example` |
+| Produção | `.env.db.prod` | `.env.db.prod.example` |
+
+1. Crie o arquivo do ambiente a partir do modelo e troque a senha (`POSTGRES_PASSWORD`):
 
    ```bash
-   cp .env.example .env
+   cp .env.db.dev.example .env.db.dev
    ```
 
 2. Suba o banco:
@@ -43,6 +50,8 @@ O PostgreSQL roda num container definido no `docker-compose.yml`. Pré-requisito
    ```bash
    docker compose up -d
    ```
+
+   Por padrão é usado o `.env.db.dev`. Para usar o de produção: `APP_ENV=prod docker compose up -d`.
 
 O banco fica disponível só para a própria máquina, em `localhost:5432`. Os dados ficam num volume do Docker (`nopreco_pgdata`) e continuam lá quando o container é recriado.
 
