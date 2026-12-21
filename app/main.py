@@ -8,7 +8,7 @@ from fastapi import Depends, FastAPI, Response, status
 from pydantic import BaseModel
 from starlette.middleware.sessions import SessionMiddleware
 
-from app.auth import SESSION_COOKIE, SESSION_MAX_AGE_SECONDS
+from app.auth import LOGIN_COOKIE, LOGIN_COOKIE_MAX_AGE_SECONDS
 from app.auth import router as auth_router
 from app.config import get_settings
 from app.db import check_database, dispose_engine
@@ -36,15 +36,17 @@ app = FastAPI(
     redoc_url=None,
 )
 
-# Sessão guardada num cookie assinado (itsdangerous): guarda quem está logado e, durante o
-# login, o state, o nonce e o código do PKCE da Authlib. O cookie é sempre HttpOnly (o
-# JavaScript da página não consegue lê-lo) e SameSite=Lax (o navegador não o envia em
-# formulários nem em chamadas em segundo plano que partam de outros sites).
+# Cookie assinado (itsdangerous) usado só durante o login com o Google: a Authlib guarda nele
+# o state, o nonce e o código do PKCE entre a ida ao Google e a volta. A sessão de quem está
+# logado fica no banco (app/user_sessions.py). O cookie é HttpOnly (o JavaScript da página
+# não consegue lê-lo) e SameSite=Lax (o navegador não o envia em formulários nem em chamadas
+# em segundo plano que partam de outros sites, mas o envia na volta do Google, que é uma
+# navegação normal).
 app.add_middleware(
     SessionMiddleware,
     secret_key=settings.session_secret_key.get_secret_value(),
-    session_cookie=SESSION_COOKIE,
-    max_age=SESSION_MAX_AGE_SECONDS,
+    session_cookie=LOGIN_COOKIE,
+    max_age=LOGIN_COOKIE_MAX_AGE_SECONDS,
     same_site="lax",
     # Secure (cookie só trafega por HTTPS) quando o site estiver em HTTPS, como em produção.
     https_only=settings.public_url.startswith("https://"),

@@ -62,8 +62,10 @@ class Settings(BaseSettings):
     # o login ainda não foi configurado (?login_error=not_configured).
     google_client_id: str = ""
     google_client_secret: SecretStr = SecretStr("")
-    # Chave que assina o cookie de sessão. Quem souber a chave consegue "fabricar" a sessão
-    # de qualquer pessoa, então ela é obrigatória, longa, aleatória e diferente em dev e prod.
+    # Chave que assina o cookie temporário do login com o Google (state, nonce e PKCE, por até
+    # 10 minutos). A sessão de quem está logado fica no banco, mas a chave continua secreta:
+    # quem a souber consegue forjar esse cookie. Obrigatória, longa, aleatória e diferente em
+    # dev e prod.
     session_secret_key: SecretStr
     # Endereço pelo qual o navegador acessa o site, sem barra no final. Com ele a API monta
     # o endereço de volta do Google (PUBLIC_URL/api/auth/callback) e sabe para onde mandar

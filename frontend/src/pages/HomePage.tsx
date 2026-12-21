@@ -24,6 +24,7 @@ function HomePage() {
 
   useEffect(() => {
     clearLoginError()
+    // Auto-login: assim que a página abre, pergunta à API se este navegador já tem uma sessão.
     // "ignore" descarta a resposta se a página já tiver sido fechada.
     let ignore = false
     fetchSession().then((result) => {
