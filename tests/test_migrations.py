@@ -24,11 +24,12 @@ async def test_migrations_can_be_undone_and_applied_again(
     test_database_url: URL, alembic_test_config: Config
 ) -> None:
     # O Alembic usa asyncio.run() por dentro; asyncio.to_thread o roda numa thread à parte.
+    tables = {"users", "user_sessions"}
     await asyncio.to_thread(command.downgrade, alembic_test_config, "base")
-    assert "users" not in await table_names(test_database_url)
+    assert tables.isdisjoint(await table_names(test_database_url))
 
     await asyncio.to_thread(command.upgrade, alembic_test_config, "head")
-    assert "users" in await table_names(test_database_url)
+    assert tables <= set(await table_names(test_database_url))
 
 
 async def test_models_match_migrations(alembic_test_config: Config) -> None:

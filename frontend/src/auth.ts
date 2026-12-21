@@ -42,7 +42,9 @@ export function clearLoginError(): void {
   window.history.replaceState(null, '', url)
 }
 
-// Pergunta à API quem está logado.
+// Auto-login: pergunta à API quem está logado. O navegador manda sozinho o cookie da sessão
+// (o JavaScript não consegue lê-lo, por ser HttpOnly), e a API confere no banco se a sessão
+// ainda vale. Se valer, a pessoa entra direto, sem passar pelo Google.
 export async function fetchSession(): Promise<Exclude<Session, { kind: 'loading' }>> {
   try {
     const response = await fetch('/api/auth/me')
@@ -57,7 +59,8 @@ export async function fetchSession(): Promise<Exclude<Session, { kind: 'loading'
   }
 }
 
-// Encerra a sessão. Devolve true se deu certo.
+// Encerra a sessão: a API a apaga do banco e manda o navegador apagar o cookie. Devolve true
+// se deu certo.
 export async function logout(): Promise<boolean> {
   try {
     const response = await fetch('/api/auth/logout', { method: 'POST' })

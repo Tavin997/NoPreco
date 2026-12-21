@@ -5,7 +5,7 @@ Ao mudar algo aqui, crie uma migração: uv run alembic revision --autogenerate 
 
 from datetime import datetime
 
-from sqlalchemy import DateTime, Identity, MetaData, String, func
+from sqlalchemy import DateTime, ForeignKey, Identity, MetaData, String, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 # Padrão de nomes para chaves e índices (ex.: "uq_users_google_sub"). Sem isso, o PostgreSQL
@@ -45,3 +45,29 @@ class User(Base):
     last_login_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+
+
+class UserSession(Base):
+    """Uma sessão aberta: cada login, em cada navegador ou aparelho, vira uma linha.
+
+    O navegador guarda um código aleatório no cookie nopreco_session. Aqui fica só a
+    "impressão digital" (hash) desse código: quem copiar o banco não consegue usar as sessões.
+    As regras de uso (prazo, renovação, auto-login) ficam em app/user_sessions.py.
+    """
+
+    __tablename__ = "user_sessions"
+
+    id: Mapped[int] = mapped_column(Identity(), primary_key=True)
+    # De quem é a sessão. ondelete="CASCADE": se a conta for apagada, as sessões dela também são.
+    # index=True: deixa rápido achar todas as sessões de uma conta (ex.: "sair de todos os
+    # aparelhos", ou apagar as vencidas).
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    # Impressão digital do código do cookie: SHA-256 em hexadecimal, sempre 64 caracteres.
+    # unique=True: cada código aponta para uma sessão só, e a busca por ele é rápida.
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # Último uso registrado (gravado no máximo uma vez por dia) e quando a sessão vence.
+    last_used_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

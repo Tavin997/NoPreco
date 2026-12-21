@@ -4,13 +4,16 @@ O Google é simulado: a biblioteca respx intercepta as chamadas HTTP que a API f
 Google e responde no lugar dele. O "Google de mentira" tem a própria chave RSA e assina os
 ID tokens com ela, então a API valida tudo de verdade (state, PKCE, assinatura, nonce),
 sem internet. Qualquer chamada a um endereço não simulado falha: nada escapa para a rede.
+
+As regras das sessões no banco (auto-login, prazo, renovação, "Sair" em vários aparelhos)
+são testadas em test_user_sessions.py.
 """
 
 import base64
 import hashlib
-import json
 import time
 from collections.abc import Iterator
+from datetime import timedelta
 from urllib.parse import parse_qs
 
 import httpx
@@ -21,10 +24,11 @@ from joserfc.jwk import RSAKey
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth import GOOGLE_DISCOVERY_URL, SESSION_COOKIE
+from app.auth import GOOGLE_DISCOVERY_URL, LOGIN_COOKIE
 from app.config import get_settings
 from app.main import app
-from app.models import User
+from app.models import User, UserSession
+from app.user_sessions import IDLE_TIMEOUT, SESSION_COOKIE, fingerprint
 
 SETTINGS = get_settings()  # as configurações de teste, definidas no conftest.py
 SITE = SETTINGS.public_url
@@ -106,7 +110,7 @@ def fake_google() -> Iterator[FakeGoogle]:
 
 
 async def start_login(client: httpx.AsyncClient, google: FakeGoogle) -> dict[str, str]:
-    """Clica em "Entrar com Google" e devolve os parâmetros que a API mandou para o Google."""
+    """Clica em "Continuar com o Google" e devolve os parâmetros que a API mandou para o Google."""
     response = await client.get("/api/auth/login")
     assert response.status_code == 302
     params = dict(httpx.URL(response.headers["location"]).params)
@@ -119,14 +123,36 @@ async def finish_login(client: httpx.AsyncClient, state: str) -> httpx.Response:
     return await client.get("/api/auth/callback", params={"state": state, "code": "fake-code"})
 
 
+async def login(client: httpx.AsyncClient, google: FakeGoogle) -> None:
+    """Faz o login completo com o Google de mentira."""
+    params = await start_login(client, google)
+    response = await finish_login(client, params["state"])
+    assert response.headers["location"] == f"{SITE}/"
+
+
 async def count_users(db_session: AsyncSession) -> int:
     return await db_session.scalar(select(func.count()).select_from(User))
+
+
+async def sessions_in_database(db_session: AsyncSession) -> list[UserSession]:
+    """As sessões no banco, relidas agora (e não as cópias que a sessão do teste guarda)."""
+    result = await db_session.scalars(
+        select(UserSession).order_by(UserSession.id).execution_options(populate_existing=True)
+    )
+    return list(result.all())
+
+
+def set_cookie_header(response: httpx.Response, name: str) -> str:
+    """O cabeçalho Set-Cookie do cookie `name` na resposta, em minúsculas."""
+    [header] = [h for h in response.headers.get_list("set-cookie") if h.startswith(f"{name}=")]
+    return header.lower()
 
 
 async def test_me_without_login_returns_401(client: httpx.AsyncClient) -> None:
     response = await client.get("/api/auth/me")
 
     assert response.status_code == 401
+    assert "set-cookie" not in response.headers  # sem cookie, não há o que apagar
 
 
 async def test_login_sends_the_browser_to_google_with_state_nonce_and_pkce(
@@ -148,12 +174,11 @@ async def test_login_sends_the_browser_to_google_with_state_nonce_and_pkce(
     for name in ("state", "nonce", "code_challenge"):
         assert len(params[name]) >= 20  # sorteados a cada login
 
-    # O state, o nonce e o código do PKCE ficam guardados no cookie de sessão, protegido.
-    cookie = response.headers["set-cookie"].lower()
-    assert cookie.startswith(f"{SESSION_COOKIE}=")
+    # O state, o nonce e o código do PKCE ficam no cookie do login: protegido e temporário.
+    cookie = set_cookie_header(response, LOGIN_COOKIE)
     assert "httponly" in cookie
     assert "samesite=lax" in cookie
-    assert "max-age=1209600" in cookie  # 14 dias
+    assert "max-age=600" in cookie  # 10 minutos
     assert "secure" not in cookie  # o site de desenvolvimento é http://localhost
 
 
@@ -170,6 +195,22 @@ async def test_first_login_creates_the_account_and_opens_the_session(
     user = await db_session.scalar(select(User).where(User.google_sub == "google-123"))
     assert user is not None
     assert (user.email, user.name) == ("ana@example.com", "Ana")
+
+    # A sessão foi aberta no banco, e o navegador recebeu o código dela num cookie protegido.
+    token = client.cookies[SESSION_COOKIE]
+    [session] = await sessions_in_database(db_session)
+    assert session.user_id == user.id
+    # No banco fica só a impressão digital do código, nunca o código em si.
+    assert session.token_hash == fingerprint(token)
+    assert session.token_hash != token
+    cookie = set_cookie_header(response, SESSION_COOKIE)
+    assert "httponly" in cookie
+    assert "samesite=lax" in cookie
+    assert "path=/" in cookie
+    assert f"max-age={int(IDLE_TIMEOUT.total_seconds())}" in cookie  # 30 dias
+    assert "secure" not in cookie
+    # O cookie do login com o Google já cumpriu o papel: a resposta manda apagá-lo.
+    assert "expires=thu, 01 jan 1970" in set_cookie_header(response, LOGIN_COOKIE)
 
     me = await client.get("/api/auth/me")
     assert me.status_code == 200
@@ -223,6 +264,7 @@ async def test_account_with_unverified_email_is_refused(
 
     assert response.headers["location"] == f"{SITE}/?login_error=unverified_email"
     assert await count_users(db_session) == 0
+    assert await sessions_in_database(db_session) == []
     assert (await client.get("/api/auth/me")).status_code == 401
 
 
@@ -285,32 +327,53 @@ async def test_id_token_signed_with_another_key_is_refused(
 
 
 async def test_logout_ends_the_session(
-    client: httpx.AsyncClient, fake_google: FakeGoogle
+    client: httpx.AsyncClient, db_session: AsyncSession, fake_google: FakeGoogle
 ) -> None:
-    params = await start_login(client, fake_google)
-    await finish_login(client, params["state"])
+    await login(client, fake_google)
     assert (await client.get("/api/auth/me")).status_code == 200
 
     response = await client.post("/api/auth/logout")
 
     assert response.status_code == 204
-    # A resposta manda o navegador apagar o cookie (data de validade no passado).
-    assert "expires=Thu, 01 Jan 1970" in response.headers["set-cookie"]
+    # A sessão é apagada do banco, e a resposta manda o navegador apagar o cookie.
+    assert await sessions_in_database(db_session) == []
+    assert "max-age=0" in set_cookie_header(response, SESSION_COOKIE)
     assert (await client.get("/api/auth/me")).status_code == 401
 
 
-async def test_forged_session_cookie_is_ignored(
-    client: httpx.AsyncClient, db_session: AsyncSession
+async def test_logging_in_again_in_the_same_browser_replaces_its_session(
+    client: httpx.AsyncClient, db_session: AsyncSession, fake_google: FakeGoogle
+) -> None:
+    await login(client, fake_google)
+    first_token = client.cookies[SESSION_COOKIE]
+
+    await login(client, fake_google)  # entrou de novo, sem clicar em "Sair"
+
+    # Continua uma sessão só, a nova: a antiga não fica esquecida no banco.
+    [session] = await sessions_in_database(db_session)
+    assert session.token_hash == fingerprint(client.cookies[SESSION_COOKIE])
+    assert session.token_hash != fingerprint(first_token)
+
+
+async def test_login_deletes_the_expired_sessions_of_the_account(
+    client: httpx.AsyncClient, db_session: AsyncSession, fake_google: FakeGoogle
 ) -> None:
     user = User(google_sub="google-123", email="ana@example.com")
     db_session.add(user)
+    await db_session.flush()
+    # Uma sessão de outro aparelho, vencida há uma hora.
+    expired = UserSession(
+        user_id=user.id,
+        token_hash=fingerprint("antigo"),
+        expires_at=func.now() - timedelta(hours=1),
+    )
+    db_session.add(expired)
     await db_session.commit()
 
-    # Um cookie montado à mão dizendo "sou a conta da Ana", mas sem a assinatura certa.
-    content = base64.b64encode(json.dumps({"user_id": user.id}).encode()).decode()
-    client.cookies.set(SESSION_COOKIE, f"{content}.AAAAAA.assinatura-falsa")
+    await login(client, fake_google)
 
-    assert (await client.get("/api/auth/me")).status_code == 401
+    [session] = await sessions_in_database(db_session)
+    assert session.token_hash == fingerprint(client.cookies[SESSION_COOKIE])
 
 
 async def test_login_without_google_credentials_goes_back_with_a_reason(
